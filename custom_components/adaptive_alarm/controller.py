@@ -50,6 +50,7 @@ from .engine.light_expiry import (
 )
 from .notifications import async_send_notification, validate_targets
 from .engine.vibration_links import validated_vibration_links
+from .engine.vibration_events import VibrationEventTracker, event_types_for_link
 from .engine.siren_output import validate_real_siren
 
 _LOGGER = logging.getLogger(__name__)
@@ -130,6 +131,12 @@ class AdaptiveAlarmController:
             )
         self.vibration_zone_map = validated_vibration_links(links, self.zones)
         self.vibrations = frozenset(self.vibration_zone_map)
+        self.vibration_event_types = {
+            link["sensor"]: event_types_for_link(link)
+            for link in entry.options.get("vibration_links", [])
+            if link["sensor"].startswith("event.")
+        }
+        self._vibration_events = VibrationEventTracker()
         self.storm_entity = entry.options.get(CONF_STORM_SENSOR)
         self.machine = AlarmMachine(
             self.paths, self.zones, trigger_duration=self.trigger_duration
@@ -315,6 +322,10 @@ class AdaptiveAlarmController:
         # Publish the restored state BEFORE startup reconciliation may escalate
         # an already-OPEN protected contact to TRIGGERED.
         self._events(recovery)
+        # Seed existing event timestamps; a restored event is not a new hit.
+        for source in self.vibrations:
+            if source.startswith("event."):
+                self._vibration_events.remember(source, self.hass.states.get(source))
         # Observe contacts and optional vibrations from one shared listener.
         if self.zones or self.vibrations:
             self._remove_callbacks.append(
@@ -452,11 +463,13 @@ class AdaptiveAlarmController:
             await self._refresh_faults()
             # Readiness is derived from actual states, even while disarmed.
             self._events([])
-        elif (
-            zone in self.vibrations
-            and getattr(new_state, "state", None) == "on"
-            and getattr(old_state, "state", None) == "off"
-        ):
+        elif zone in self.vibrations:
+            if not self._vibration_events.accepts(
+                zone, old_state, new_state,
+                fired_at=event.time_fired,
+                allowed_types=self.vibration_event_types.get(zone, frozenset()),
+            ):
+                return
             threshold = self.entry.options.get(CONF_VIBRATION_THRESHOLD)
             if threshold is None:
                 # Existing cautious users keep their 3-hit threshold.

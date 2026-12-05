@@ -84,7 +84,7 @@
         "description": "Vibration sensors linked to physical contacts:\n{vibration_summary}\n\nHits are counted independently per sensor. Add, edit or remove associations using the menu below.",
         "menu_options": {
           "vibration_add": "Add vibration sensor",
-          "vibration_edit": "Edit linked contact",
+          "vibration_edit": "Edit association",
           "vibration_remove": "Remove vibration sensor"
         }
       },
@@ -116,14 +116,18 @@
       },
       "vibration_add": {
         "title": "Add vibration sensor",
-        "description": "Choose the vibration sensor and its actual physical contact, which must already be monitored.",
+        "description": "Select a binary sensor or event entity and its already monitored physical contact.",
         "data": {
           "sensor": "Vibration sensor",
-          "contact": "Linked physical contact"
+          "contact": "Linked physical contact",
+          "event_types": "Event types (event entities only)"
+        },
+        "data_description": {
+          "event_types": "Comma-separated. Leave blank for movement, shake and triple_strike. Ignored for binary sensors."
         }
       },
       "vibration_edit": {
-        "title": "Edit linked contact",
+        "title": "Edit association",
         "description": "Choose a sensor to edit. To change the source, remove it and add it again.",
         "data": {
           "sensor": "Sensor to edit"
@@ -131,9 +135,13 @@
       },
       "vibration_edit_contact": {
         "title": "Vibration physical contact",
-        "description": "Select the new physical contact linked to this sensor.",
+        "description": "Edit the linked contact and, for event entities, the accepted event types.",
         "data": {
-          "contact": "New physical contact"
+          "contact": "New physical contact",
+          "event_types": "Event types (event entities only)"
+        },
+        "data_description": {
+          "event_types": "Comma-separated. Leave blank for movement, shake and triple_strike. Ignored for binary sensors."
         }
       },
       "vibration_remove": {

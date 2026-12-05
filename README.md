@@ -79,10 +79,15 @@ Adaptive Alarm observes it; it never locks or unlocks the door.
 ### Vibration, deterrence and notifications
 
 Use **Vibration sensors** to create a source → actual mounted contact mapping.
-The menu lists every configured association. A source on an excluded contact
-cannot trigger the alarm. With newer sensors, use 2 or 3 confirmed hits from
-the same sensor and test their actual Zigbee report cadence: some older Aqara
-devices suppress repeated impulses for around a minute.
+The menu lists every configured association. Both `binary_sensor.*` (OFF → ON)
+and `event.*` (a new occurrence timestamp) sources are supported. For Aqara T1
+event sources, the default action types are `movement`, `shake` and
+`triple_strike`; each report counts as one hit. Other action types can be
+specified as a comma-separated filter for that source. Restored, repeated and
+stale event timestamps are ignored. A source on an excluded contact cannot
+trigger the alarm. With newer sensors, use 2 or 3 confirmed hits from the same
+sensor and test their actual Zigbee report cadence: some older Aqara devices
+suppress repeated impulses for around a minute.
 
 The deterrent-light output is distinct from the siren. Choose only safe
 `light` entities, enable ON at first valid prealert, and separately enable

@@ -84,7 +84,7 @@
         "description": "Sensori associati ai contatti fisici:\n{vibration_summary}\n\nI colpi vengono conteggiati per singolo sensore. Puoi aggiungere, modificare o eliminare le associazioni qui sotto.",
         "menu_options": {
           "vibration_add": "Aggiungi sensore vibrazione",
-          "vibration_edit": "Modifica contatto associato",
+          "vibration_edit": "Modifica associazione",
           "vibration_remove": "Rimuovi sensore vibrazione"
         }
       },
@@ -116,14 +116,18 @@
       },
       "vibration_add": {
         "title": "Aggiungi sensore vibrazione",
-        "description": "Seleziona il sensore e il relativo contatto fisico, che deve già essere tra le zone monitorate.",
+        "description": "Seleziona un sensore binario o un'entità evento e il relativo contatto fisico già monitorato.",
         "data": {
           "sensor": "Sensore vibrazione",
-          "contact": "Contatto fisico associato"
+          "contact": "Contatto fisico associato",
+          "event_types": "Tipi di evento (solo entità event)"
+        },
+        "data_description": {
+          "event_types": "Separati da virgola. Lascia vuoto per movement, shake e triple_strike. Ignorato per i sensori binari."
         }
       },
       "vibration_edit": {
-        "title": "Modifica contatto associato",
+        "title": "Modifica associazione",
         "description": "Scegli quale sensore modificare. Per cambiare il sensore di origine, rimuovilo e aggiungilo di nuovo.",
         "data": {
           "sensor": "Sensore da modificare"
@@ -131,9 +135,13 @@
       },
       "vibration_edit_contact": {
         "title": "Contatto fisico della vibrazione",
-        "description": "Seleziona il nuovo contatto fisico associato a questo sensore.",
+        "description": "Modifica il contatto associato e, per le entità evento, i tipi di evento accettati.",
         "data": {
-          "contact": "Nuovo contatto fisico"
+          "contact": "Nuovo contatto fisico",
+          "event_types": "Tipi di evento (solo entità event)"
+        },
+        "data_description": {
+          "event_types": "Separati da virgola. Lascia vuoto per movement, shake e triple_strike. Ignorato per i sensori binari."
         }
       },
       "vibration_remove": {

@@ -33,6 +33,7 @@ from .const import (
 from .engine.configurable import AlternativeGroup, ProtectionRules, rules_for_config
 from .engine.presentation import group_summary, vibration_summary
 from .engine.vibration_links import VibrationConfigurationError, validated_vibration_links
+from .engine.vibration_events import parse_event_types
 from .notifications import async_send_notification, validate_targets
 from .engine.siren_output import validate_real_siren
 
@@ -56,6 +57,19 @@ def _contacts(*, multiple: bool = True):
     return selector.EntitySelector(
         selector.EntitySelectorConfig(domain="binary_sensor", multiple=multiple)
     )
+
+
+def _vibration_sources():
+    return selector.EntitySelector(
+        selector.EntitySelectorConfig(domain=["binary_sensor", "event"], multiple=False)
+    )
+
+
+def _vibration_link(source: str, contact: str, event_types: str = "") -> dict[str, Any]:
+    link: dict[str, Any] = {"sensor": source, "contact": contact}
+    if source.startswith("event."):
+        link["event_types"] = parse_event_types(event_types)
+    return link
 
 
 def _lock():
@@ -298,7 +312,7 @@ class AdaptiveAlarmOptionsFlow(config_entries.OptionsFlow):
             }),
         )
 
-    def _links(self) -> list[dict[str, str]]:
+    def _links(self) -> list[dict[str, Any]]:
         opts = self.config_entry.options
         if "vibration_links" in opts:
             return list(opts["vibration_links"])
@@ -323,7 +337,7 @@ class AdaptiveAlarmOptionsFlow(config_entries.OptionsFlow):
             },
         )
 
-    def _validate_vibration_links(self, links: list[dict[str, str]]) -> str | None:
+    def _validate_vibration_links(self, links: list[dict[str, Any]]) -> str | None:
         try:
             validated_vibration_links(
                 ((link["sensor"], link["contact"]) for link in links),
@@ -336,9 +350,9 @@ class AdaptiveAlarmOptionsFlow(config_entries.OptionsFlow):
     async def async_step_vibration_add(self, user_input: dict[str, Any] | None = None):
         errors: dict[str, str] = {}
         if user_input is not None:
-            links = [*self._links(), {
-                "sensor": user_input["sensor"], "contact": user_input["contact"],
-            }]
+            links = [*self._links(), _vibration_link(
+                user_input["sensor"], user_input["contact"], user_input.get("event_types", ""),
+            )]
             if issue := self._validate_vibration_links(links):
                 errors["base"] = issue
             else:
@@ -346,8 +360,9 @@ class AdaptiveAlarmOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="vibration_add", errors=errors,
             data_schema=vol.Schema({
-                vol.Required("sensor"): _contacts(multiple=False),
+                vol.Required("sensor"): _vibration_sources(),
                 vol.Required("contact"): _contacts(multiple=False),
+                vol.Optional("event_types", default=""): selector.TextSelector(),
             }),
         )
 
@@ -380,21 +395,26 @@ class AdaptiveAlarmOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             updated = [
-                {"sensor": link["sensor"],
-                 "contact": user_input["contact"] if link["sensor"] == source else link["contact"]}
+                _vibration_link(source, user_input["contact"], user_input.get("event_types", ""))
+                if link["sensor"] == source else link
                 for link in links
             ]
             if issue := self._validate_vibration_links(updated):
                 errors["base"] = issue
             else:
                 return self._save(other={"vibration_links": updated})
+        fields = {
+            vol.Required("contact", description={
+                "suggested_value": original["contact"]
+            }): _contacts(multiple=False),
+        }
+        if source.startswith("event."):
+            fields[vol.Optional("event_types", default=", ".join(
+                original.get("event_types", [])
+            ))] = selector.TextSelector()
         return self.async_show_form(
             step_id="vibration_edit_contact", errors=errors,
-            data_schema=vol.Schema({
-                vol.Required("contact", description={
-                    "suggested_value": original["contact"]
-                }): _contacts(multiple=False),
-            }),
+            data_schema=vol.Schema(fields),
         )
 
     async def async_step_vibration_remove(self, user_input: dict[str, Any] | None = None):
