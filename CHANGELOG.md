@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.12 — 2026-12-05
+
+- Support timestamp-based `event.*` vibration entities, including Aqara T1, alongside binary sensors.
+- Recognize repeated action types by timestamp and ignore duplicate, stale and restored occurrences.
+- Add configurable per-source action filters, defaulting to movement, shake and triple_strike.
+- Preserve existing configurations and alarm confirmation/output behavior.
+- Add regression tests and update configuration translations and documentation.
+
 ## 1.0.11 — 2026-11-27
 
 - Coalesce timer callbacks to at most one outstanding tick.
