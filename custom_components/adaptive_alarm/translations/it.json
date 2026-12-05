@@ -152,8 +152,8 @@
         }
       },
       "deterrent": {
-        "title": "Luci deterrenti al primo colpo (opzionali)",
-        "description": "Per accendere le luci al primo colpo, abilita l'accensione e seleziona una o più entità light. Per farle SPEGNERE dopo un tempo, devi attivare anche «Spegnimento automatico»: è una seconda opzione distinta e per impostazione predefinita OFF. Imposta il ritardo (predefinito 120 s). Adaptive Alarm osserva fino a 15 secondi la conferma di accensione da Home Assistant; se non la riceve, NON spegne la luce automaticamente e segnala il motivo. Non spegne luci che erano già accese, modificate manualmente o durante l'allarme. Dopo un riavvio lo spegnimento non viene ripreso automaticamente. Sirena sempre inattiva.",
+        "title": "Luci deterrenti al preallarme (opzionali)",
+        "description": "Per accendere le luci a ogni nuovo preallarme, abilita l'accensione e seleziona una o più entità light. Le luci già accese non vengono toccate; se si sono spente, il successivo preallarme può riaccenderle con un nuovo timer. Per farle SPEGNERE dopo un tempo, devi attivare anche «Spegnimento automatico»: è una seconda opzione distinta e per impostazione predefinita OFF. Imposta il ritardo (predefinito 120 s). Adaptive Alarm osserva fino a 15 secondi la conferma di accensione da Home Assistant; se non la riceve, NON spegne la luce automaticamente e segnala il motivo. Non spegne luci che erano già accese, modificate manualmente o durante l'allarme. Dopo un riavvio lo spegnimento non viene ripreso automaticamente. Sirena sempre inattiva.",
         "data": {
           "deterrent_enabled": "Abilita davvero l'accensione delle luci al preallarme",
           "deterrent_lights": "Luci deterrenti (solo dominio light)",

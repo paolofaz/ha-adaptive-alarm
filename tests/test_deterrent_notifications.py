@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from custom_components.adaptive_alarm.engine.light_expiry import (
-    LightLease, PendingLight, may_turn_off,
+    LIGHT_ACK_TIMEOUT, LightLease, PendingLight, confirm_transition, may_turn_off,
 )
 from custom_components.adaptive_alarm.engine.runtime import Phase
 
@@ -74,6 +74,10 @@ class FakeController:
 
 
 def load_expiry_method():
+    return load_light_method("_expire_deterrent_lights")
+
+
+def load_light_method(name, clock=time):
     source = (Path(__file__).resolve().parents[1] /
               "custom_components/adaptive_alarm/controller.py").read_text()
     controller = next(
@@ -83,18 +87,22 @@ def load_expiry_method():
     method = next(
         node for node in controller.body
         if isinstance(node, ast.AsyncFunctionDef)
-        and node.name == "_expire_deterrent_lights"
+        and node.name == name
     )
     module = ast.fix_missing_locations(ast.Module(body=[method], type_ignores=[]))
     namespace = {
         "asyncio": asyncio,
         "Phase": Phase,
-        "time": time,
+        "time": clock,
         "may_turn_off": may_turn_off,
+        "PendingLight": PendingLight,
+        "LIGHT_ACK_TIMEOUT": LIGHT_ACK_TIMEOUT,
+        "confirm_transition": confirm_transition,
+        "Any": object,
         "_LOGGER": logging.getLogger(__name__),
     }
     exec(compile(module, "<real-light-expiry-method>", "exec"), namespace)
-    return namespace["_expire_deterrent_lights"]
+    return namespace[name]
 
 
 class DeterrentNotificationTests(unittest.IsolatedAsyncioTestCase):
@@ -184,6 +192,147 @@ class DeterrentNotificationTests(unittest.IsolatedAsyncioTestCase):
         await self.expire(controller)
         self.assertEqual(controller.hass.services.calls, [])
         self.assertEqual(controller.messages, [])
+
+
+
+class RepeatedDeterrentTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.now = 100.0
+        clock = SimpleNamespace(time=lambda: self.now)
+        self.request = load_light_method("_request_deterrent_lights", clock)
+        self.expire = load_light_method("_expire_deterrent_lights", clock)
+        self.light = "light.portico"
+        self.contact = "binary_sensor.window"
+        self.source = "event.vibration"
+        self.prealert = [{
+            "type": "vibration_prealert", "zone": self.source,
+            "protected_contact": self.contact,
+        }]
+        self.ctrl = FakeController([])
+        c = self.ctrl
+        c.deterrent_enabled = True
+        c.deterrent_auto_off = True
+        c.deterrent_lights = [self.light]
+        c.vibration_zone_map = {self.source: self.contact}
+        c.machine.deterrent_requested = False
+        c.machine.session.protected_zones = {self.contact}
+        c.machine.snapshot = lambda: {"deterrent_requested": c.machine.deterrent_requested}
+        c._store = FakeStore()
+        c.states[self.light] = SimpleNamespace(state="off", last_updated=UPDATED)
+        c.hass.states.is_state = lambda entity, value: (
+            entity in c.states and c.states[entity].state == value
+        )
+        self.ack = True
+        original = c.hass.services.async_call
+
+        async def service(domain, action, data, *, blocking):
+            await original(domain, action, data, blocking=blocking)
+            if self.ack:
+                c.states[data["entity_id"]] = SimpleNamespace(
+                    state="on" if action == "turn_on" else "off",
+                    last_updated=UPDATED + timedelta(seconds=self.now),
+                )
+        c.hass.services.async_call = service
+
+    async def test_prealert_auto_off_then_new_prealert_in_same_session(self):
+        c = self.ctrl
+        await self.request(c, self.prealert)
+        self.assertTrue(c.machine.deterrent_requested)
+        self.assertEqual(c._light_leases[self.light].deadline, 160)
+        self.now = 161
+        await self.expire(c)
+        self.assertEqual(c.states[self.light].state, "off")
+        self.assertEqual(c._light_leases, {})
+        self.now = 180
+        await self.request(c, self.prealert)
+        self.assertEqual(c._light_leases[self.light].deadline, 240)
+        self.assertEqual(c.machine.session.identifier, "episode-1")
+        self.now = 220
+        await self.expire(c)
+        self.assertEqual(c.states[self.light].state, "on")
+        self.now = 241
+        await self.expire(c)
+        self.assertEqual(c.hass.services.calls, [
+            ("light", "turn_on", self.light), ("light", "turn_off", self.light),
+            ("light", "turn_on", self.light), ("light", "turn_off", self.light),
+        ])
+        self.assertEqual(c.messages, [])
+
+    async def test_already_on_does_not_extend_deadline_or_send_on_again(self):
+        c = self.ctrl
+        await self.request(c, self.prealert)
+        lease = c._light_leases[self.light]
+        self.now = 130
+        await self.request(c, self.prealert)
+        self.assertIs(c._light_leases[self.light], lease)
+        self.assertEqual(len(c.hass.services.calls), 1)
+
+    async def test_pending_confirmation_deduplicates_new_prealert(self):
+        c = self.ctrl
+        self.ack = False
+        await asyncio.gather(self.request(c, self.prealert), self.request(c, self.prealert))
+        self.assertEqual(len(c.hass.services.calls), 1)
+        self.assertIn(self.light, c._light_pending)
+
+    async def test_legacy_marker_does_not_block_genuine_prealert(self):
+        c = self.ctrl
+        c.machine.deterrent_requested = True
+        await self.request(c, self.prealert)
+        self.assertEqual(c.states[self.light].state, "on")
+
+    async def test_manually_switched_off_light_gets_new_deadline(self):
+        c = self.ctrl
+        await self.request(c, self.prealert)
+        self.now = 120
+        c.states[self.light] = SimpleNamespace(
+            state="off", last_updated=UPDATED + timedelta(seconds=115),
+        )
+        await self.request(c, self.prealert)
+        self.assertEqual(c._light_leases[self.light].deadline, 180)
+        self.now = 161
+        await self.expire(c)
+        self.assertEqual(c.states[self.light].state, "on")
+
+    async def test_preexisting_on_light_is_not_claimed_or_switched_off(self):
+        c = self.ctrl
+        c.states[self.light].state = "on"
+        await self.request(c, self.prealert)
+        self.now = 200
+        await self.expire(c)
+        self.assertEqual(c.hass.services.calls, [])
+        self.assertEqual(c._light_leases, {})
+
+    async def test_trigger_hold_prevents_auto_off_in_second_cycle(self):
+        c = self.ctrl
+        await self.request(c, self.prealert)
+        self.now = 161
+        await self.expire(c)
+        self.now = 180
+        await self.request(c, self.prealert)
+        c.machine.deterrent_hold_after_trigger = True
+        self.now = 250
+        await self.expire(c)
+        self.assertEqual(c.states[self.light].state, "on")
+        self.assertEqual(len(c.hass.services.calls), 3)
+
+    async def test_no_auto_off_still_allows_later_prealert(self):
+        c = self.ctrl
+        c.deterrent_auto_off = False
+        await self.request(c, self.prealert)
+        c.states[self.light].state = "off"
+        self.now = 200
+        await self.request(c, self.prealert)
+        self.assertEqual(len(c.hass.services.calls), 2)
+        self.assertEqual(c._light_leases, {})
+
+    async def test_unprotected_or_disarmed_prealerts_do_not_turn_on(self):
+        c = self.ctrl
+        c.machine.session.protected_zones = set()
+        await self.request(c, self.prealert)
+        c.machine.session.protected_zones = {self.contact}
+        c.machine.phase = Phase.DISARMED
+        await self.request(c, self.prealert)
+        self.assertEqual(c.hass.services.calls, [])
 
 
 if __name__ == "__main__":

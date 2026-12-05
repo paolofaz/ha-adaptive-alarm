@@ -32,8 +32,10 @@ Startup and integration unload never request arbitrary OFF. No physical
 ON is replayed after a restored TRIGGERED state.
 The device independent auto-off must be configured outside the integration.
 
-Deterrent lights may be turned on once per armed session and turned off
-only after conservatively confirmed ownership; they are not physical sirens.
+Deterrent lights may be turned on at each new valid prealert when currently
+OFF, including repeated cycles in a single armed session. Each new activation
+gets its own deadline; automatic OFF requires conservatively confirmed
+ownership. They are not physical sirens.
 
 ## Lovelace
 

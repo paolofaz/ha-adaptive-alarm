@@ -44,7 +44,7 @@ EVENT_ADAPTIVE_ALARM = "adaptive_alarm_event"
 CONF_VIBRATION_THRESHOLD = "vibration_threshold"
 DEFAULT_VIBRATION_THRESHOLD = 2
 
-# Output opt-in: ONLY light-domain entities and ONLY on first valid prealert.
+# Output opt-in: ONLY light-domain entities and ONLY on valid prealerts.
 # Sirens, switches, locks and RF remain permanently inert.
 CONF_DETERRENT_LIGHTS = "deterrent_lights"
 CONF_DETERRENT_ENABLED = "deterrent_enabled"

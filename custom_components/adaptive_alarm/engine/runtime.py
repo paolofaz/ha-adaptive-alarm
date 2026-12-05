@@ -46,7 +46,8 @@ class AlarmMachine:
     vibration_last: dict[str, float] = field(default_factory=dict)
     vibration_prealarms: int = 0
     vibration_filtered: int = 0
-    # Persisted so HA restarts cannot repeat a one-time light request.
+    # Legacy persisted marker: a light request has occurred in this session.
+    # It no longer gates new prealerts; restoring state does not request ON.
     deterrent_requested: bool = False
     # Once an alarm was triggered, safe light expiry remains suspended until
     # a manual disarm, even after the triggered timeout re-arms the session.

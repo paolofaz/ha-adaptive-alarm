@@ -152,8 +152,8 @@
         }
       },
       "deterrent": {
-        "title": "Deterrent lights on first hit (optional)",
-        "description": "To turn on lights at the first valid hit, enable light activation and select light entities. To have them switch OFF after a delay, you must ALSO enable Safe automatic light turn-off: this is a separate option, OFF by default. Choose a delay (120 s default). Adaptive Alarm waits up to 15 s for Home Assistant to confirm the light is ON; if no confirmation arrives, it NEVER blindly switches it off and reports the reason. Lights originally ON, later manually modified or in a triggered alarm are not switched off. Timer ownership is not resumed after restart. Siren is inactive.",
+        "title": "Deterrent lights at prealert (optional)",
+        "description": "To turn on lights at each new valid prealert, enable light activation and select light entities. Lights already ON are untouched; after switching OFF, the next prealert may turn them on with a new timer. To have them switch OFF after a delay, you must ALSO enable Safe automatic light turn-off: this is a separate option, OFF by default. Choose a delay (120 s default). Adaptive Alarm waits up to 15 s for Home Assistant to confirm the light is ON; if no confirmation arrives, it NEVER blindly switches it off and reports the reason. Lights originally ON, later manually modified or in a triggered alarm are not switched off. Timer ownership is not resumed after restart. Siren is inactive.",
         "data": {
           "deterrent_enabled": "Enable actual light turn-on at prealert",
           "deterrent_lights": "Deterrent lights (light domain only)",

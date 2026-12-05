@@ -591,7 +591,7 @@ class RuntimeTests(unittest.TestCase):
             )[0]["type"], "vibration_filtered")
         self.assertEqual(e.phase, Phase.ARMED_AWAY)
 
-    def test_deterrent_once_only_marker_survives_restart(self):
+    def test_legacy_deterrent_marker_survives_restart(self):
         e = armed()
         e.deterrent_requested = True
         saved = e.snapshot()

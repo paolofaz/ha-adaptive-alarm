@@ -90,8 +90,11 @@ sensor and test their actual Zigbee report cadence: some older Aqara devices
 suppress repeated impulses for around a minute.
 
 The deterrent-light output is distinct from the siren. Choose only safe
-`light` entities, enable ON at first valid prealert, and separately enable
-automatic OFF if desired. Safe OFF is suspended after triggering until manual
+`light` entities, enable ON at each new valid prealert, and separately enable
+automatic OFF if desired. A subsequent prealert can turn the lights on again
+after they have switched off, even in the same armed session. Each new ON
+cycle has its own auto-off deadline; lights already ON are not touched or
+given a new deadline. Safe OFF is suspended after triggering until manual
 disarm and may be skipped if HA cannot verify ownership.
 
 A successful scheduled deterrent-light auto-off produces an internal

@@ -557,8 +557,10 @@ class AdaptiveAlarmController:
     ) -> str:
         """Explicit opt-in: activate only currently OFF light entities.
 
-        Claims require a confirmed transition to ON. Lights already ON are
-        never touched. Auto-off is separately opted in and fail-closed.
+        Each new prealert can start another cycle for lights now OFF.
+        Claims require a confirmed transition to ON. Lights already ON or
+        awaiting confirmation are never touched. Auto-off is separately
+        opted in and fail-closed.
         """
         candidates = [e for e in events if e.get("type") == "vibration_prealert"]
         if not candidates:
@@ -570,7 +572,6 @@ class AdaptiveAlarmController:
             if (
                 self.machine.phase != Phase.ARMED_AWAY
                 or session is None
-                or self.machine.deterrent_requested
             ):
                 return "non richieste"
             if not any(
@@ -579,12 +580,16 @@ class AdaptiveAlarmController:
                 for e in candidates
             ):
                 return "contatto non protetto"
-            # Persist before physical actuation, never redo a request on restart.
-            self.machine.deterrent_requested = True
-            await self._store.async_save(self.machine.snapshot())
+            # Keep the legacy snapshot marker for compatibility, but never
+            # use it to block a later, genuine prealert in the same session.
+            # Restoring a session alone does not invoke this method.
+            if not self.machine.deterrent_requested:
+                self.machine.deterrent_requested = True
+                await self._store.async_save(self.machine.snapshot())
             lights_off = [
                 light for light in self.deterrent_lights
                 if self.hass.states.is_state(light, "off")
+                and light not in self._light_pending
             ]
             if not lights_off:
                 self._events([{"type": "deterrent_lights_already_on_or_unavailable"}])
@@ -602,8 +607,22 @@ class AdaptiveAlarmController:
                     break
                 now = time.time()
                 baseline = self.hass.states.get(light)
-                if baseline is None or baseline.state != "off":
+                if (baseline is None or baseline.state != "off"
+                        or light in self._light_pending):
                     continue
+                # A confirmed OFF state invalidates any previous ON lease.
+                # Remove it before starting a new activation cycle so the old
+                # deadline cannot turn a newly activated light off.
+                if self._light_leases.pop(light, None) is not None:
+                    await self._light_store.async_save({
+                        "leases": [v.to_dict() for v in self._light_leases.values()]
+                    })
+                    # Re-sample after storage I/O: a manual change must not
+                    # be claimed as part of this new ON request.
+                    baseline = self.hass.states.get(light)
+                    if baseline is None or baseline.state != "off":
+                        continue
+                now = time.time()
                 try:
                     async with asyncio.timeout(5):
                         await self.hass.services.async_call(

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.13 — 2026-12-05
+
+- Fix deterrent lights not reactivating on a new vibration prealert after automatic switch-off in the same armed session.
+- Start a new independent auto-off deadline for each new ON cycle; leave already-ON lights and pending confirmations untouched.
+- Preserve manual-light ownership checks, alarm-triggered auto-off suspension, and vibration and siren behavior.
+- Add nine behavioural regression tests and update configuration text and documentation.
+
 ## 1.0.12 — 2026-12-05
 
 - Support timestamp-based `event.*` vibration entities, including Aqara T1, alongside binary sensors.
