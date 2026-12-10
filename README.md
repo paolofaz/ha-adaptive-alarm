@@ -52,15 +52,15 @@ must always be closed.
 
 The declared supported Home Assistant baseline is **2026.11.0**. Earlier versions are not certified; the compatibility workflow checks imports against the declared Core version.
 
-1. In **HACS**, add this repository as a Custom repository of type
-   **Integration**: `https://github.com/paolofaz/ha-adaptive-alarm`.
-2. Install or update **Adaptive Alarm**, then restart Home Assistant.
-3. Navigate to **Settings → Devices & services → Adaptive Alarm → Configure**.
+1. Open **Settings → Marketplace**, select **Add from link**, and enter `https://github.com/paolofaz/ha-adaptive-alarm`. Connect GitHub if prompted to add the custom repository.
+2. Open **Adaptive Alarm**, select **Install**, and follow the setup wizard.
+3. After setup, open **Settings → Devices & services → Adaptive Alarm → Configure**.
 4. Configure required contacts and groups, optional contacts, vibration
    associations, timing and notifications.
 5. Add the reusable Adaptive Alarm card to your existing YAML dashboard (see the Lovelace section).
 
-**Existing users:** never delete and recreate the integration to upgrade.
+**Existing users:** update through Marketplace and restart Home Assistant as
+prompted. Never delete and recreate the integration to upgrade.
 The same config entry, entity unique IDs, options and protected session are
 retained. The optional Lovelace resource is independent from alarm operation.
 
